@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>波场分分彩开奖记录系统 - 三方案版 (Vercel部署版)</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #4a6bdf; --warning: #ffc107; --dark: #343a40; --success: #28a745; --danger: #dc3545; --info: #17a2b8; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+        body { 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            margin: 0; 
+            padding: 20px; 
+            min-height: 100vh;
+        }
+        .container { 
+            background: white; 
+            border-radius: 15px; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2); 
+            padding: 30px; 
+            max-width: 1400px; 
+            margin: 0 auto; 
+        }
+        .header { 
+            text-align: center; 
+            margin-bottom: 20px; 
+            padding-bottom: 15px; 
+            border-bottom: 2px solid #eee; 
+        }
+        h1 { 
+            color: var(--primary); 
+            margin: 0 0 10px 0; 
+            font-size: 2em; 
+        }
+        .number-selector { 
+            background: #f8f9fa; 
+            border-radius: 10px; 
+            padding: 15px; 
+            margin-bottom: 20px; 
+            text-align: center; 
+        }
+        .number-selector h3 { 
+            margin: 0 0 10px 0; 
+            color: var(--dark); 
+        }
+        .number-buttons { 
+            display: flex; 
+            justify-content: center; 
+            gap: 8px; 
+            flex-wrap: wrap; 
+        }
+        .num-btn { 
+            width: 40px; 
+            height: 40px; 
+            border: 2px solid #dee2e6; 
+            border-radius: 50%; 
+            background: white; 
+            cursor: pointer; 
+            font-size: 16px; 
+            font-weight: bold; 
+            transition: all 0.3s; 
+        }
+        .num-btn:hover { 
+            border-color: var(--primary); 
+            transform: scale(1.1); 
+        }
+        .num-btn.active { 
+            background: var(--warning); 
+            border-color: var(--warning); 
+            color: var(--dark); 
+            transform: scale(1.15); 
+            box-shadow: 0 2px 8px rgba(255,193,7,0.5); 
+        }
+        .num-btn.tail { 
+            width: auto; 
+            padding: 0 15px; 
+            border-radius: 20px; 
+        }
+        .status-bar { 
+            background: linear-gradient(90deg, var(--primary), #764ba2); 
+            color: white; 
+            padding: 15px 20px; 
+            border-radius: 10px; 
+            margin-bottom: 20px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            flex-wrap: wrap; 
+            gap: 10px; 
+        }
+        .status-indicator { 
+            width: 10px; 
+            height: 10px; 
+            border-radius: 50%; 
+            background: var(--success); 
+            animation: pulse 2s infinite; 
+        }
+        .status-indicator.stopped { 
+            background: var(--danger); 
+            animation: none; 
+        }
+        @keyframes pulse { 
+            0%,100% { opacity: 1; } 
+            50% { opacity: 0.5; } 
+        }
+        /* 隐藏规则信息板块 */
+        .rule-info { display: none !important; }
+        .control-panel { 
+            display: flex; 
+            gap: 10px; 
+            margin-bottom: 20px; 
+            flex-wrap: wrap; 
+        }
+        .btn { 
+            padding: 10px 16px; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-size: 14px; 
+            font-weight: 600; 
+            transition: all 0.3s; 
+        }
+        .btn-primary { 
+            background: var(--primary); 
+            color: white; 
+        }
+        .btn-success { 
+            background: var(--success); 
+            color: white; 
+        }
+        .btn-warning { 
+            background: var(--warning); 
+            color: var(--dark); 
+        }
+        .btn-danger { 
+            background: var(--danger); 
+            color: white; 
+        }
+        .btn:hover { 
+            opacity: 0.9; 
+            transform: translateY(-1px); 
+        }
+        .btn:disabled { 
+            opacity: 0.6; 
+            cursor: not-allowed; 
+        }
+        .scheme-selector { 
+            display: flex; 
+            align-items: center; 
+            gap: 8px; 
+            font-weight: 600; 
+        }
+        #schemeSelect { 
+            padding: 9px 12px; 
+            border-radius: 5px; 
+            border: 1px solid #ced4da; 
+            background-color: white; 
+            cursor: pointer; 
+            font-size: 14px; 
+        }
+        .stats-bar { 
+            background: #e9ecef; 
+            padding: 10px 15px; 
+            border-radius: 8px; 
+            margin-bottom: 15px; 
+            display: flex; 
+            justify-content: space-between; 
+            font-weight: bold; 
+            flex-wrap: wrap; 
+        }
+        /* 图表容器改为上下排列 */
+        .charts-container {
+            display: grid;
+            grid-template-columns: 1fr; /* 改为1列，实现上下排列 */
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+        @media (max-width: 768px) {
+            .charts-container {
+                grid-template-columns: 1fr; /* 在小屏幕上保持不变 */
+            }
+        }
+        .chart-box {
+            background: white;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 20px; /* 可选：增加内边距 */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .chart-title {
+            text-align: center;
+            font-weight: bold;
+            margin-bottom: 15px; /* 增加标题下边距 */
+            color: var(--dark);
+            font-size: 1.2em; /* 可选：增大标题字体 */
+        }
+        .chart-wrapper {
+            position: relative;
+            height: 450px; /* 显著增加图表高度 */
+            width: 100%;
+        }
+        .data-list { 
+            max-height: 600px; 
+            overflow-y: auto; 
+            border: 1px solid #dee2e6; 
+            border-radius: 8px; 
+            padding: 10px; 
+            background-color: #f8f9fa; 
+        }
+        .data-item { 
+            background: white; 
+            border: 1px solid #dee2e6; 
+            border-radius: 6px; 
+            padding: 12px; 
+            margin-bottom: 8px; 
+            transition: all 0.2s; 
+        }
+        .data-item:hover { 
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05); 
+        }
+        .issue-info { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 8px; 
+            padding-bottom: 5px; 
+            border-bottom: 1px dashed #eee; 
+        }
+        .issue-number { 
+            font-weight: bold; 
+            color: var(--primary); 
+        }
+        .draw-time { 
+            color: #6c757d; 
+            font-size: 0.85em; 
+        }
+        .numbers { 
+            display: flex; 
+            gap: 8px; 
+            flex-wrap: wrap; 
+            justify-content: center; 
+            margin-bottom: 8px; 
+        }
+        .number { 
+            background: var(--primary); 
+            color: white; 
+            width: 36px; 
+            height: 36px; 
+            border-radius: 50%; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-weight: bold; 
+            font-size: 1em; 
+        }
+        .number.highlight-tail { 
+            background: var(--warning); 
+            color: var(--dark); 
+            transform: scale(1.05); 
+            box-shadow: 0 2px 5px rgba(255,193,7,0.5); 
+        }
+        .period-calculation { 
+            text-align: center; 
+            font-size: 0.9em; 
+            color: #495057; 
+            background-color: #f8f9fa; 
+            padding: 6px 10px; 
+            border-radius: 4px; 
+            border-top: 1px dashed #dee2e6; 
+            margin-top: 8px; 
+            font-weight: 600; 
+        }
+        .betting-stat { 
+            text-align: center; 
+            font-size: 0.85em; 
+            color: #fff; 
+            background-color: var(--info); 
+            padding: 8px 12px; 
+            border-radius: 4px; 
+            margin-top: 8px; 
+            font-weight: 600; 
+        }
+        .betting-stat.betting { background-color: var(--success); } 
+        .betting-stat.not-betting { background-color: #6c757d; } 
+        .betting-stat.profit { background-color: var(--success); } 
+        .betting-stat.loss { background-color: var(--danger); } 
+        .betting-stat.waiting { background-color: #ffc107; color: var(--dark); } 
+        .betting-stat.trigger { background-color: #6f42c1; } 
+        .betting-stat.start-next { background-color: #20c997; }
+        .legend { 
+            display: flex; 
+            justify-content: center; 
+            gap: 20px; 
+            margin-top: 20px; 
+            padding-top: 15px; 
+            border-top: 1px solid #eee; 
+            flex-wrap: wrap; 
+        }
+        .legend-item { 
+            display: flex; 
+            align-items: center; 
+            gap: 6px; 
+            font-size: 0.9em; 
+        }
+        .legend-color { 
+            width: 16px; 
+            height: 16px; 
+            border-radius: 50%; 
+        }
+        .legend-highlight { background: var(--warning); }
+        .loading { 
+            text-align: center; 
+            padding: 30px; 
+            color: #6c757d; 
+        }
+        .toast { 
+            position: fixed; 
+            top: 20px; 
+            right: 20px; 
+            padding: 12px 18px; 
+            border-radius: 5px; 
+            color: white; 
+            z-index: 1000; 
+            max-width: 300px; 
+            animation: slideIn 0.3s ease; 
+        }
+        .toast.success { background: var(--success); } 
+        .toast.error { background: var(--danger); } 
+        .toast.info { background: var(--info); }
+        @keyframes slideIn { 
+            from { transform: translateX(100%); opacity: 0; } 
+            to { transform: translateX(0); opacity: 1; } 
+        }
+        .file-input-wrapper { 
+            position: relative; 
+            display: inline-block; 
+        }
+        .file-input-wrapper input[type=file] { 
+            position: absolute; 
+            left: 0; 
+            top: 0; 
+            opacity: 0; 
+            cursor: pointer; 
+            width: 100%; 
+            height: 100%; 
+        }
+        /* 隐藏盈利对照表板块 */
+        .profit-table { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>波场分分彩开奖记录系统 - 三方案版 (Vercel部署版)</h1>
+            <p>一个文件搞定0-9和尾数 | 自动获取 | 本地存储 | 实时图表 | 三套策略</p>
+        </div>
+        
+        <div class="number-selector">
+            <h3>选择标黄数字</h3>
+            <div class="number-buttons">
+                <button class="num-btn" data-num="0">0</button>
+                <button class="num-btn" data-num="1">1</button>
+                <button class="num-btn" data-num="2">2</button>
+                <button class="num-btn" data-num="3">3</button>
+                <button class="num-btn active" data-num="4">4</button>
+                <button class="num-btn" data-num="5">5</button>
+                <button class="num-btn" data-num="6">6</button>
+                <button class="num-btn" data-num="7">7</button>
+                <button class="num-btn" data-num="8">8</button>
+                <button class="num-btn" data-num="9">9</button>
+                <button class="num-btn tail" data-num="tail">尾数</button>
+            </div>
+        </div>
+        
+        <div class="status-bar">
+            <div><span class="status-indicator stopped" id="statusIndicator"></span><span id="statusText">自动获取已停止</span></div>
+            <div>当前记录: <strong id="totalRecords">0</strong> 期</div>
+            <div>当前标黄: <strong id="currentTarget">数字4</strong></div>
+            <div>当前方案: <strong id="currentScheme">方案一</strong></div>
+            <div>上次更新: <strong id="lastUpdate">--</strong></div>
+        </div>
+        
+        <div class="control-panel">
+            <button id="startBtn" class="btn btn-success">开始自动获取</button>
+            <button id="stopBtn" class="btn btn-danger" disabled>停止</button>
+            <button id="fetchOnceBtn" class="btn btn-primary">获取一次</button>
+            <button id="clearBtn" class="btn btn-warning">清空记录</button>
+            <button id="exportBtn" class="btn btn-primary">导出数据</button>
+            <div class="file-input-wrapper">
+                <button class="btn btn-primary">导入数据</button>
+                <input type="file" id="importBtn" accept=".json">
+            </div>
+            <div class="scheme-selector">
+                <label for="schemeSelect">投注方案:</label>
+                <select id="schemeSelect">
+                    <option value="1">方案一 (3期不含→等3期)</option>
+                    <option value="2">方案二 (4期不含→等4期)</option>
+                    <option value="3">方案三 (5期不含→等5期)</option>
+                    <option value="4">方案四 (6期不含→等6期)</option>
+                </select>
+            </div>
+        </div>
+        
+        <div class="stats-bar">
+            <span>当前显示: <span id="displayCount">0</span> 期</span>
+            <span>标记规则: <span id="displayTarget">数字4</span>标黄</span>
+            <span>投注方案: <span id="displayScheme">方案一</span></span>
+        </div>
+        
+        <div class="charts-container">
+            <div class="chart-box">
+                <div class="chart-title">总盈利浮动曲线图</div>
+                <div class="chart-wrapper">
+                    <canvas id="profitChart"></canvas>
+                </div>
+            </div>
+            <div class="chart-box">
+                <div class="chart-title">累计统计公式结果曲线图</div>
+                <div class="chart-wrapper">
+                    <canvas id="formulaChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="data-list" id="dataListContainer">
+            <div class="loading">点击"开始自动获取"或"获取一次"开始记录数据</div>
+        </div>
+        
+        <div class="legend">
+            <div class="legend-item">
+                <div class="legend-color legend-highlight"></div>
+                <span id="legendTarget">数字4</span>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // 配置
+        const CONFIG = {
+            // 修改API地址，避免跨域问题
+            API_URL: 'https://corsproxy.io/?https%3A%2F%2Fqqtj666.com%2Fapi%2Ftrial%2Fdraw-result%3Fcode%3Dtronbhffc%26rows%3D1',
+            // 备用API（如果上面的不可用，可以手动填写静态数据测试）
+            BACKUP_API: 'https://api.allorigins.win/raw?url=https%3A%2F%2Fqqtj666.com%2Fapi%2Ftrial%2Fdraw-result%3Fcode%3Dtronbhffc%26rows%3D1',
+            MAX_RECORDS: 43200,
+            AUTO_FETCH_INTERVAL: 10000,
+            STORAGE_KEY: 'lottery_data_v2',
+            TARGET_KEY: 'lottery_target_v2',
+            SCHEME_KEY: 'lottery_scheme_v2'
+        };
+        
+        let drawData = [], autoFetchTimer = null, profitChart = null, formulaChart = null;
+        let currentTarget = '4', isTailMode = false, currentScheme = '1'; // 默认方案一
+        
+        // 投注方案配置
+        const BETTING_SCHEMES = {
+            '1': { // 方案一
+                name: '方案一',
+                desc: '方案一：连续3期不含触发，触发后3期内出现标黄则开始投注',
+                triggerCondition: 3, // 连续几期不含标黄数字触发
+                waitPeriods: 3,      // 触发后等待几期
+                betSequence: [10, 30, 70], // 投注金额序列
+                profitTable: { // 盈利表 [投注金额][命中个数] = 盈利
+                    10: {1: 9.8, 2: 29.6, 3: 49.4, 4: 69.2, 5: 89},
+                    30: {1: 29.4, 2: 88.8, 3: 148.2, 4: 207.6, 5: 267},
+                    70: {1: 68.6, 2: 207.2, 3: 345.8, 4: 484.4, 5: 623}
+                }
+            },
+            '2': { // 方案二
+                name: '方案二',
+                desc: '方案二：连续4期不含触发，触发后4期内出现标黄则开始投注',
+                triggerCondition: 4,
+                waitPeriods: 4,
+                betSequence: [10, 30, 70, 150],
+                profitTable: {
+                    10: {1: 9.8, 2: 29.6, 3: 49.4, 4: 69.2, 5: 89},
+                    30: {1: 29.4, 2: 88.8, 3: 148.2, 4: 207.6, 5: 267},
+                    70: {1: 68.6, 2: 207.2, 3: 345.8, 4: 484.4, 5: 623},
+                    150: {1: 147, 2: 444, 3: 741, 4: 1038, 5: 1335}
+                }
+            },
+            '3': { // 方案三
+                name: '方案三',
+                desc: '方案三：连续5期不含触发，触发后5期内出现标黄则开始投注',
+                triggerCondition: 5,
+                waitPeriods: 5,
+                betSequence: [10, 30, 70, 150, 310],
+                profitTable: {
+                    10: {1: 9.8, 2: 29.6, 3: 49.4, 4: 69.2, 5: 89},
+                    30: {1: 29.4, 2: 88.8, 3: 148.2, 4: 207.6, 5: 267},
+                    70: {1: 68.6, 2: 207.2, 3: 345.8, 4: 484.4, 5: 623},
+                    150: {1: 147, 2: 444, 3: 741, 4: 1038, 5: 1335},
+                    310: {1: 303.8, 2: 917.6, 3: 1531.4, 4: 2145.2, 5: 2759}
+                }
+            },
+            '4': { // 方案四
+                name: '方案四',
+                desc: '方案四：连续6期不含触发，触发后6期内出现标黄则开始投注',
+                triggerCondition: 6,
+                waitPeriods: 6,
+                betSequence: [10, 30, 70, 150, 310, 640], // 投注金额序列
+                profitTable: { // 盈利表 [投注金额][命中个数] = 盈利
+                    10: {1: 9.8, 2: 29.6, 3: 49.4, 4: 69.2, 5: 89},
+                    30: {1: 29.4, 2: 88.8, 3: 148.2, 4: 207.6, 5: 267},
+                    70: {1: 68.6, 2: 207.2, 3: 345.8, 4: 484.4, 5: 623},
+                    150: {1: 147, 2: 444, 3: 741, 4: 1038, 5: 1335},
+                    310: {1: 303.8, 2: 917.6, 3: 1531.4, 4: 2145.2, 5: 2759},
+                    640: {1: 627.2, 2: 1894.4, 3: 3161.4, 4: 4428.8, 5: 5696}
+                }
+            }
+        };
+        
+        // 工具函数
+        function showToast(message, type) {
+            const existing = document.querySelector('.toast');
+            if (existing) existing.remove();
+            
+            const toast = document.createElement('div');
+            toast.className = 'toast ' + type;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        function getTargetDisplay() {
+            return isTailMode ? '期号尾数' : '数字' + currentTarget;
+        }
+        
+        function getTargetNumber(data) {
+            return isTailMode ? data.issue.slice(-1) : currentTarget;
+        }
+        
+        function saveData() {
+            try {
+                localStorage.setItem(CONFIG.STORAGE_KEY, JSON.stringify(drawData));
+                localStorage.setItem(CONFIG.TARGET_KEY, JSON.stringify({target: currentTarget, isTail: isTailMode}));
+                localStorage.setItem(CONFIG.SCHEME_KEY, currentScheme);
+            } catch (e) {
+                console.error('保存数据失败:', e);
+            }
+        }
+        
+        function loadData() {
+            try {
+                const dataStr = localStorage.getItem(CONFIG.STORAGE_KEY);
+                const targetStr = localStorage.getItem(CONFIG.TARGET_KEY);
+                const schemeStr = localStorage.getItem(CONFIG.SCHEME_KEY);
+                
+                if (dataStr) drawData = JSON.parse(dataStr);
+                if (targetStr) {
+                    const target = JSON.parse(targetStr);
+                    currentTarget = target.target || '4';
+                    isTailMode = target.isTail || false;
+                    updateTargetUI();
+                }
+                if (schemeStr) {
+                    currentScheme = schemeStr;
+                    updateSchemeUI();
+                }
+            } catch (e) {
+                drawData = [];
+                console.error('加载数据失败:', e);
+            }
+        }
+        
+        function updateTargetUI() {
+            document.querySelectorAll('.num-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (isTailMode && btn.dataset.num === 'tail') {
+                    btn.classList.add('active');
+                } else if (!isTailMode && btn.dataset.num === currentTarget) {
+                    btn.classList.add('active');
+                }
+            });
+            
+            const display = getTargetDisplay();
+            ['currentTarget', 'ruleTarget', 'formulaTarget', 'displayTarget', 'legendTarget'].forEach(id => {
+                const element = document.getElementById(id);
+                if (element) element.textContent = display;
+            });
+        }
+        
+        function updateSchemeUI() {
+            const scheme = BETTING_SCHEMES[currentScheme];
+            document.getElementById('schemeSelect').value = currentScheme;
+            document.getElementById('currentScheme').textContent = scheme.name;
+            document.getElementById('displayScheme').textContent = scheme.name;
+            document.getElementById('strategyDesc').textContent = scheme.desc;
+        }
+        
+        function setTarget(num) {
+            if (num === 'tail') {
+                isTailMode = true;
+            } else {
+                isTailMode = false;
+                currentTarget = num;
+            }
+            saveData();
+            updateTargetUI();
+            updateUI();
+            showToast('已切换到' + getTargetDisplay(), 'success');
+        }
+        
+        function setScheme(scheme) {
+            if (scheme === currentScheme) return;
+            currentScheme = scheme;
+            saveData();
+            updateSchemeUI();
+            updateUI();
+            showToast('已切换到' + BETTING_SCHEMES[currentScheme].name + '，数据已重新计算', 'success');
+        }
+        
+        // 使用CORS代理解决跨域问题
+        async function fetchData() {
+            try {
+                const response = await fetch(CONFIG.API_URL, {
+                    headers: {
+                        'Accept': 'application/json',
+                    },
+                    mode: 'cors'
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP错误: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                if (data.code === 0 && data.data && data.data.length > 0) {
+                    const newData = data.data[0];
+                    
+                    // 检查是否已存在相同期号的数据
+                    if (!drawData.some(item => item.issue === newData.issue)) {
+                        drawData.unshift(newData);
+                        
+                        // 限制最大记录数
+                        if (drawData.length > CONFIG.MAX_RECORDS) {
+                            drawData = drawData.slice(0, CONFIG.MAX_RECORDS);
+                        }
+                        
+                        saveData();
+                        updateUI();
+                        showToast('第 ' + newData.issue + ' 期已记录', 'success');
+                        return true;
+                    } else {
+                        showToast('当前已是最新数据', 'info');
+                    }
+                } else {
+                    showToast('网络请求数据格式错误', 'error');
+                }
+            } catch (error) {
+                console.error('获取数据失败:', error);
+                showToast('获取失败: ' + error.message, 'error');
+                
+                // 备用方案：如果主API失败，尝试备用API
+                if (CONFIG.BACKUP_API) {
+                    try {
+                        const backupResponse = await fetch(CONFIG.BACKUP_API, {mode: 'cors'});
+                        if (backupResponse.ok) {
+                            const backupData = await backupResponse.json();
+                            if (backupData.code === 0 && backupData.data && backupData.data.length > 0) {
+                                const newData = backupData.data[0];
+                                if (!drawData.some(item => item.issue === newData.issue)) {
+                                    drawData.unshift(newData);
+                                    if (drawData.length > CONFIG.MAX_RECORDS) {
+                                        drawData = drawData.slice(0, CONFIG.MAX_RECORDS);
+                                    }
+                                    saveData();
+                                    updateUI();
+                                    showToast('第 ' + newData.issue + ' 期已记录(备用源)', 'success');
+                                    return true;
+                                }
+                            }
+                        }
+                    } catch (backupError) {
+                        console.error('备用API也失败:', backupError);
+                    }
+                }
+            }
+            return false;
+        }
+        
+        // 投注统计计算
+        function calcStats(draws) {
+            const scheme = BETTING_SCHEMES[currentScheme];
+            const stats = [];
+            let totalProfit = 0;
+            let seqProfit = 0;
+            let seqId = 0;
+            let isBetting = false;
+            let curBetIdx = 0;
+            
+            let consNoBet = 0;
+            let waitTrig = false;
+            let waitFollow = false;
+            let startNext = false;
+            let consNoCond = 0;
+            let followCnt = 0;
+            let finalSeqProfit = 0;
+            
+            for (let i = 0; i < draws.length; i++) {
+                const draw = draws[i];
+                const has = draw.hasHighlight;
+                const hc = draw.highlightCount || 0;
+                const profitStart = totalProfit + (isBetting ? seqProfit : 0);
+                let profit = 0;
+                
+                let status = {isBetting: false, betAmount: 0, profit: 0, cumulativeProfitUntilThis: 0, currentSequenceProfit: 0, sequenceId: seqId, status: '等待开始条件'};
+                let seqEnding = false;
+                
+                if (startNext) {
+                    isBetting = true;
+                    curBetIdx = 0;
+                    seqProfit = 0;
+                    consNoBet = 0;
+                    startNext = false;
+                    waitTrig = false;
+                    waitFollow = false;
+                    seqId++;
+                    status.status = '开始投注！';
+                    status.isBetting = true;
+                    status.betAmount = scheme.betSequence[curBetIdx];
+                    status.sequenceId = seqId;
+                }
+                
+                if (!has) {
+                    consNoCond++;
+                    if (isBetting) consNoBet++;
+                } else {
+                    if (!isBetting) {
+                        if (consNoCond >= scheme.triggerCondition && !waitTrig) {
+                            waitTrig = true;
+                            status.status = '已连续' + consNoCond + '期不含，等待触发期';
+                        }
+                        if (waitTrig) {
+                            waitTrig = false;
+                            waitFollow = true;
+                            followCnt = 0;
+                            status.status = '触发期出现，等待后续' + scheme.waitPeriods + '期内再次出现含标黄期数';
+                        } else if (waitFollow) {
+                            followCnt++;
+                            if (followCnt <= scheme.waitPeriods) {
+                                if (has) {
+                                    startNext = true;
+                                    waitFollow = false;
+                                    followCnt = 0;
+                                    status.status = '触发期后' + followCnt + '期内再次出现含标黄期数，下一期开始投注';
+                                } else {
+                                    status.status = '触发期后第' + followCnt + '期，不含标黄，继续等待';
+                                }
+                            } else {
+                                waitFollow = false;
+                                followCnt = 0;
+                                status.status = scheme.waitPeriods + '期内未再次出现含标黄期数，重置等待';
+                            }
+                        }
+                    }
+                    consNoCond = 0;
+                    if (isBetting) consNoBet = 0;
+                }
+                
+                if (isBetting) {
+                    status.isBetting = true;
+                    status.betAmount = scheme.betSequence[curBetIdx];
+                    status.sequenceId = seqId;
+                    
+                    if (has) {
+                        if (hc >= 1 && hc <= 5) {
+                            profit = scheme.profitTable[scheme.betSequence[curBetIdx]][hc] || 0;
+                        }
+                        status.status = '投注中 - 盈利';
+                        curBetIdx = 0;
+                    } else {
+                        profit = -scheme.betSequence[curBetIdx];
+                        status.status = '投注中 - 亏损';
+                        curBetIdx = (curBetIdx + 1) % scheme.betSequence.length;
+                        
+                        if (consNoBet >= scheme.betSequence.length) {
+                            seqEnding = true;
+                            finalSeqProfit = seqProfit + profit;
+                            status.status = '连续' + scheme.betSequence.length + '期不含，序列结束';
+                            isBetting = false;
+                            totalProfit += finalSeqProfit;
+                            
+                            if (consNoCond >= scheme.triggerCondition && !waitTrig && !waitFollow) {
+                                waitTrig = true;
+                                status.status += '，已满足连续' + scheme.triggerCondition + '期不含条件，等待触发期';
+                            }
+                        }
+                    }
+                    
+                    if (isBetting && !seqEnding) {
+                        seqProfit += profit;
+                    }
+                    
+                    status.currentSequenceProfit = seqEnding ? finalSeqProfit : seqProfit;
+                }
+                
+                status.cumulativeProfitUntilThis = profitStart + profit;
+                status.profit = profit;
+                stats.push(status);
+            }
+            
+            return { stats, totalProfit };
+        }
+        
+        // 图表与列表渲染
+        function updateCharts(profitData, formulaData, labels) {
+            const profitCtx = document.getElementById('profitChart').getContext('2d');
+            const formulaCtx = document.getElementById('formulaChart').getContext('2d');
+            
+            if (profitChart) profitChart.destroy();
+            if (formulaChart) formulaChart.destroy();
+            
+            profitChart = new Chart(profitCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '总盈利 (元)',
+                        data: profitData,
+                        borderColor: 'rgba(75,192,192,1)',
+                        backgroundColor: 'rgba(75,192,192,0.2)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: '开奖期数' },
+                            ticks: { maxTicksLimit: 10 }
+                        },
+                        y: {
+                            title: { display: true, text: '累计总盈利 (元)' },
+                            beginAtZero: true
+                        }
+                    }
+                }
+            });
+            
+            formulaChart = new Chart(formulaCtx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '公式结果',
+                        data: formulaData,
+                        borderColor: 'rgba(255,99,132,1)',
+                        backgroundColor: 'rgba(255,99,132,0.2)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: '开奖期数' },
+                            ticks: { maxTicksLimit: 10 }
+                        },
+                        y: {
+                            title: { display: true, text: '公式计算结果' }
+                        }
+                    }
+                }
+            });
+        }
+        
+        function renderList() {
+            const container = document.getElementById('dataListContainer');
+            document.getElementById('displayCount').textContent = drawData.length;
+            document.getElementById('totalRecords').textContent = drawData.length;
+            
+            if (drawData.length === 0) {
+                container.innerHTML = '<div class="loading">暂无数据，点击"开始自动获取"或"获取一次"开始记录</div>';
+                updateCharts([], [], []);
+                return;
+            }
+            
+            let html = '';
+            let cumulativeWith = 0;
+            let cumulativeWithout = 0;
+            const reversed = drawData.slice().reverse();
+            const result = [];
+            
+            reversed.forEach(data => {
+                const numbers = data.drawResult.split(',');
+                const targetNum = getTargetNumber(data);
+                let hasHighlight = false;
+                let highlightCount = 0;
+                
+                numbers.forEach(num => {
+                    if (num === targetNum) {
+                        hasHighlight = true;
+                        highlightCount++;
+                    }
+                });
+                
+                if (hasHighlight) cumulativeWith++;
+                else cumulativeWithout++;
+                
+                result.push({
+                    issue: data.issue,
+                    drawTime: data.drawTime,
+                    numbers: numbers,
+                    targetNum: targetNum,
+                    hasHighlight: hasHighlight,
+                    highlightCount: highlightCount,
+                    cumulativeWith: cumulativeWith,
+                    cumulativeWithout: cumulativeWithout,
+                    calculationResult: ((cumulativeWith + cumulativeWithout) * 0.409) - cumulativeWith
+                });
+            });
+            
+            const bettingResult = calcStats(result);
+            const bettingStats = bettingResult.stats;
+            
+            const chartProfitData = [];
+            const chartFormulaData = [];
+            const chartLabels = [];
+            
+            result.forEach((r, i) => {
+                chartProfitData.push(bettingStats[i].cumulativeProfitUntilThis);
+                chartFormulaData.push(r.calculationResult);
+                chartLabels.push(r.issue);
+            });
+            
+            updateCharts(chartProfitData, chartFormulaData, chartLabels);
+            
+            result.reverse().forEach((r, i) => {
+                const bet = bettingStats[bettingStats.length - 1 - i];
+                let statusClass = 'betting-stat ';
+                
+                if (bet.isBetting) {
+                    statusClass += bet.profit >= 0 ? 'profit' : 'loss';
+                } else if (bet.status.indexOf('下一期开始投注') !== -1) {
+                    statusClass += 'start-next';
+                } else if (bet.status.indexOf('触发期') !== -1) {
+                    statusClass += 'trigger';
+                } else if (bet.status.indexOf('等待') !== -1) {
+                    statusClass += 'waiting';
+                } else {
+                    statusClass += 'not-betting';
+                }
+                
+                let statusText = bet.status;
+                if (bet.isBetting) {
+                    statusText += ' | 注码: ' + bet.betAmount + '元 | 当期: ' + bet.profit + '元';
+                    statusText += ' | 序列: ' + bet.currentSequenceProfit.toFixed(2) + '元';
+                }
+                statusText += ' | 总盈利: ' + bet.cumulativeProfitUntilThis.toFixed(2) + '元';
+                
+                html += '<div class="data-item">';
+                html += '<div class="issue-info">';
+                html += '<span class="issue-number">第 ' + r.issue + ' 期</span>';
+                html += '<span class="draw-time">' + (r.drawTime || '时间未记录') + '</span>';
+                html += '</div>';
+                html += '<div class="numbers">';
+                
+                r.numbers.forEach(num => {
+                    const highlightClass = (num === r.targetNum) ? 'highlight-tail' : '';
+                    html += '<div class="number ' + highlightClass + '">' + num + '</div>';
+                });
+                
+                html += '</div>';
+                html += '<div class="period-calculation">';
+                html += '公式: (' + (r.cumulativeWith + r.cumulativeWithout) + '×0.409 - ' + r.cumulativeWith + ') = ' + r.calculationResult.toFixed(2);
+                html += '</div>';
+                html += '<div class="' + statusClass + '">' + statusText + '</div>';
+                html += '</div>';
+            });
+            
+            container.innerHTML = html;
+        }
+        
+        function updateUI() {
+            renderList();
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('zh-CN');
+        }
+        
+        function startAuto() {
+            if (autoFetchTimer) return;
+            
+            fetchData();
+            autoFetchTimer = setInterval(fetchData, CONFIG.AUTO_FETCH_INTERVAL);
+            
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('statusIndicator').classList.remove('stopped');
+            document.getElementById('statusText').textContent = '自动获取运行中';
+            
+            showToast('已开始自动获取数据', 'success');
+        }
+        
+        function stopAuto() {
+            if (autoFetchTimer) {
+                clearInterval(autoFetchTimer);
+                autoFetchTimer = null;
+            }
+            
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('statusIndicator').classList.add('stopped');
+            document.getElementById('statusText').textContent = '自动获取已停止';
+            
+            showToast('已停止自动获取', 'info');
+        }
+        
+        function clearAll() {
+            if (drawData.length === 0) {
+                showToast('当前已无数据', 'info');
+                return;
+            }
+            
+            if (confirm('确定要清空当前的 ' + drawData.length + ' 条记录吗？')) {
+                drawData = [];
+                saveData();
+                updateUI();
+                stopAuto();
+                showToast('所有记录已清空', 'success');
+            }
+        }
+        
+        function exportData() {
+            if (drawData.length === 0) {
+                showToast('暂无数据可导出', 'error');
+                return;
+            }
+            
+            const dataStr = JSON.stringify(drawData, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            
+            a.href = url;
+            a.download = 'lottery-' + currentTarget + '-' + new Date().toISOString().slice(0, 10) + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            
+            showToast('数据已导出', 'success');
+        }
+        
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const importedData = JSON.parse(e.target.result);
+                    if (Array.isArray(importedData)) {
+                        drawData = importedData;
+                        if (drawData.length > CONFIG.MAX_RECORDS) {
+                            drawData = drawData.slice(0, CONFIG.MAX_RECORDS);
+                        }
+                        saveData();
+                        updateUI();
+                        showToast('成功导入 ' + drawData.length + ' 条记录', 'success');
+                    } else {
+                        showToast('数据格式错误', 'error');
+                    }
+                } catch (err) {
+                    showToast('导入失败: ' + err.message, 'error');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+        
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化事件监听
+            document.getElementById('startBtn').addEventListener('click', startAuto);
+            document.getElementById('stopBtn').addEventListener('click', stopAuto);
+            document.getElementById('fetchOnceBtn').addEventListener('click', fetchData);
+            document.getElementById('clearBtn').addEventListener('click', clearAll);
+            document.getElementById('exportBtn').addEventListener('click', exportData);
+            document.getElementById('importBtn').addEventListener('change', importData);
+            
+            // 数字选择器事件
+            document.querySelectorAll('.num-btn').forEach(btn => {
+                btn.addEventListener('click', () => setTarget(btn.dataset.num));
+            });
+            
+            // 方案选择器事件
+            document.getElementById('schemeSelect').addEventListener('change', (e) => {
+                setScheme(e.target.value);
+            });
+            
+            // 加载数据
+            loadData();
+            updateSchemeUI();
+            updateUI();
+            
+            // 添加Vercel环境检查
+            if (window.location.hostname.includes('vercel.app')) {
+                console.log('运行在Vercel环境');
+                // 可以在这里添加Vercel特定的逻辑
+            }
+        });
+    </script>
+</body>
+</html>
